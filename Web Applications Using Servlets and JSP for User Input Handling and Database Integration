@@ -1,0 +1,149 @@
+import java.io.*;
+import java.sql.*;
+import javax.servlet.*;
+import javax.servlet.http.*;
+
+public class CombinedWebApp extends HttpServlet {
+
+    private static final String JDBC_URL = "jdbc:mysql://localhost:3306/testdb";
+    private static final String JDBC_USER = "root";
+    private static final String JDBC_PASS = "1234";
+
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        response.setContentType("text/html");
+        PrintWriter out = response.getWriter();
+
+        out.println("<html><head><title>Web Application</title></head><body>");
+        out.println("<h1>Web Applications Using Servlets and JSP</h1>");
+        out.println("<h3>Part A: User Login</h3>");
+        out.println("<form method='post' action='CombinedWebApp'>");
+        out.println("<input type='hidden' name='action' value='login'>");
+        out.println("Username: <input type='text' name='username'><br>");
+        out.println("Password: <input type='password' name='password'><br>");
+        out.println("<input type='submit' value='Login'></form><hr>");
+
+        out.println("<h3>Part B: Employee Records</h3>");
+        out.println("<form method='post' action='CombinedWebApp'>");
+        out.println("<input type='hidden' name='action' value='allemps'>");
+        out.println("<input type='submit' value='Show All Employees'></form><br>");
+
+        out.println("<form method='post' action='CombinedWebApp'>");
+        out.println("<input type='hidden' name='action' value='search'>");
+        out.println("Search Employee by ID: <input type='text' name='empid'>");
+        out.println("<input type='submit' value='Search'></form><hr>");
+
+        out.println("<h3>Part C: Student Attendance Portal</h3>");
+        out.println("<form method='post' action='CombinedWebApp'>");
+        out.println("<input type='hidden' name='action' value='attendance'>");
+        out.println("Student ID: <input type='text' name='sid'><br>");
+        out.println("Date: <input type='date' name='date'><br>");
+        out.println("Status: <select name='status'><option value='Present'>Present</option><option value='Absent'>Absent</option></select><br>");
+        out.println("<input type='submit' value='Submit Attendance'></form>");
+
+        out.println("</body></html>");
+    }
+
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        response.setContentType("text/html");
+        PrintWriter out = response.getWriter();
+        String action = request.getParameter("action");
+
+        if (action == null) {
+            out.println("No action specified.");
+            return;
+        }
+
+        switch (action) {
+
+            case "login":
+                String user = request.getParameter("username");
+                String pass = request.getParameter("password");
+
+                if (user.equals("admin") && pass.equals("12345")) {
+                    out.println("<h2>Welcome, " + user + "!</h2>");
+                } else {
+                    out.println("<h3>Invalid credentials. Try again.</h3>");
+                }
+                out.println("<a href='CombinedWebApp'>Back</a>");
+                break;
+
+            case "allemps":
+                try {
+                    Class.forName("com.mysql.cj.jdbc.Driver");
+                    Connection con = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
+                    Statement stmt = con.createStatement();
+                    ResultSet rs = stmt.executeQuery("SELECT * FROM Employee");
+
+                    out.println("<h2>All Employee Records</h2>");
+                    out.println("<table border='1'><tr><th>ID</th><th>Name</th><th>Salary</th></tr>");
+                    while (rs.next()) {
+                        out.println("<tr><td>" + rs.getInt("EmpID") + "</td><td>" + rs.getString("Name") +
+                                "</td><td>" + rs.getDouble("Salary") + "</td></tr>");
+                    }
+                    out.println("</table>");
+                    con.close();
+                } catch (Exception e) {
+                    out.println("Error: " + e.getMessage());
+                }
+                out.println("<a href='CombinedWebApp'>Back</a>");
+                break;
+
+            case "search":
+                String empid = request.getParameter("empid");
+                try {
+                    Class.forName("com.mysql.cj.jdbc.Driver");
+                    Connection con2 = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
+                    PreparedStatement ps = con2.prepareStatement("SELECT * FROM Employee WHERE EmpID=?");
+                    ps.setInt(1, Integer.parseInt(empid));
+                    ResultSet rs = ps.executeQuery();
+
+                    if (rs.next()) {
+                        out.println("<h2>Employee Details</h2>");
+                        out.println("ID: " + rs.getInt("EmpID") + "<br>");
+                        out.println("Name: " + rs.getString("Name") + "<br>");
+                        out.println("Salary: " + rs.getDouble("Salary") + "<br>");
+                    } else {
+                        out.println("<h3>No employee found for ID: " + empid + "</h3>");
+                    }
+                    con2.close();
+                } catch (Exception e) {
+                    out.println("Error: " + e.getMessage());
+                }
+                out.println("<a href='CombinedWebApp'>Back</a>");
+                break;
+
+            case "attendance":
+                String sid = request.getParameter("sid");
+                String date = request.getParameter("date");
+                String status = request.getParameter("status");
+
+                try {
+                    Class.forName("com.mysql.cj.jdbc.Driver");
+                    Connection con3 = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
+                    PreparedStatement ps2 = con3.prepareStatement("INSERT INTO Attendance(StudentID, Date, Status) VALUES (?, ?, ?)");
+                    ps2.setString(1, sid);
+                    ps2.setString(2, date);
+                    ps2.setString(3, status);
+                    int rows = ps2.executeUpdate();
+
+                    if (rows > 0) {
+                        out.println("<h2>Attendance Recorded Successfully!</h2>");
+                    } else {
+                        out.println("<h3>Failed to Record Attendance.</h3>");
+                    }
+                    con3.close();
+                } catch (Exception e) {
+                    out.println("Error: " + e.getMessage());
+                }
+                out.println("<a href='CombinedWebApp'>Back</a>");
+                break;
+
+            default:
+                out.println("Unknown action.");
+        }
+    }
+}
